@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import crypto from "crypto";
 
@@ -60,6 +60,8 @@ export async function PUT(
       preco,
       descricao,
       imagemUrl,
+      imagens,
+      modelagem,
       ativo,
       tamanhos,
     } = await request.json();
@@ -144,6 +146,8 @@ export async function PUT(
         preco = ${precoNumero},
         descricao = ${descricao?.trim() || null},
         imagem_url = ${imagemUrl?.trim() || null},
+        imagens = ${Array.isArray(imagens) ? imagens : []},
+        modelagem = ${modelagem || null},
         ativo = ${Boolean(ativo)},
         tamanhos = ${tamanhos},
         updated_at = NOW()
@@ -154,6 +158,8 @@ export async function PUT(
         slug,
         preco,
         imagem_url,
+        imagens,
+        modelagem,
         ativo,
         tamanhos,
         updated_at
