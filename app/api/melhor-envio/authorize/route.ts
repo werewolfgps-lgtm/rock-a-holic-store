@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { melhorEnvioApiBaseUrl } from "@/lib/melhor-envio";
 
 export async function GET() {
   const clientId = process.env.MELHOR_ENVIO_CLIENT_ID;
@@ -14,9 +15,7 @@ export async function GET() {
 
   const state = crypto.randomBytes(32).toString("hex");
 
-  const authUrl = new URL(
-    "https://sandbox.melhorenvio.com.br/oauth/authorize"
-  );
+  const authUrl = new URL(`${melhorEnvioApiBaseUrl}/oauth/authorize`);
 
   authUrl.searchParams.set("client_id", clientId);
   authUrl.searchParams.set("redirect_uri", redirectUri);

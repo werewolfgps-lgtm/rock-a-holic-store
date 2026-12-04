@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMelhorEnvioToken } from "../token";
+import { melhorEnvioApiBaseUrl } from "@/lib/melhor-envio";
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
     const token = await getMelhorEnvioToken();
 
     const resposta = await fetch(
-      "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate",
+      `${melhorEnvioApiBaseUrl}/api/v2/me/shipment/calculate`,
       {
         method: "POST",
         headers: {

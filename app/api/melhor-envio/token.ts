@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { melhorEnvioApiBaseUrl, melhorEnvioTokenId } from "@/lib/melhor-envio";
 
 type TokenRow = {
   access_token: string;
@@ -30,7 +31,7 @@ export async function getMelhorEnvioToken() {
   const tokens = (await sql`
     SELECT access_token, refresh_token, expires_at
     FROM melhor_envio_tokens
-    WHERE id = 1
+    WHERE id = ${melhorEnvioTokenId}
     LIMIT 1
   `) as TokenRow[];
 
@@ -52,7 +53,7 @@ export async function getMelhorEnvioToken() {
   }
 
   const resposta = await fetch(
-    "https://sandbox.melhorenvio.com.br/oauth/token",
+    `${melhorEnvioApiBaseUrl}/oauth/token`,
     {
       method: "POST",
       headers: {
@@ -98,7 +99,7 @@ export async function getMelhorEnvioToken() {
       refresh_token = ${novosTokens.refresh_token},
       expires_at = ${novoExpiresAt},
       updated_at = NOW()
-    WHERE id = 1
+    WHERE id = ${melhorEnvioTokenId}
   `;
 
   return novosTokens.access_token;

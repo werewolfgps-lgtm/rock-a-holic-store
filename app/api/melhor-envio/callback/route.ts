@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { melhorEnvioApiBaseUrl, melhorEnvioTokenId } from "@/lib/melhor-envio";
 
 export async function GET(request: NextRequest) {
   // DADOS RECEBIDOS DO OAUTH
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
 
     // SOLICITA O TOKEN AO MELHOR ENVIO
     const resposta = await fetch(
-      "https://sandbox.melhorenvio.com.br/oauth/token",
+      `${melhorEnvioApiBaseUrl}/oauth/token`,
       {
         method: "POST",
         headers: {
@@ -115,7 +116,7 @@ export async function GET(request: NextRequest) {
         updated_at
       )
       VALUES (
-        1,
+        ${melhorEnvioTokenId},
         ${dados.access_token},
         ${dados.refresh_token},
         ${expiresAt},
