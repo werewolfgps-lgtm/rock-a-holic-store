@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ erro: "Selecione de 1 a 500 produtos." }, { status: 400 });
     }
 
-    const ids = [...new Set(body.ids.map(Number))];
+    const ids: number[] = [...new Set<number>(body.ids.map((id: unknown) => Number(id)))];
     if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
       return NextResponse.json({ erro: "A seleção contém um ID inválido." }, { status: 400 });
     }
