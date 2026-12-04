@@ -15,6 +15,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     const valor = Number(body.valor);
+    const email = String(body.email || "").trim();
+    const nome = String(body.nome || "").trim();
 
     if (!valor || valor <= 0) {
       return NextResponse.json(
@@ -22,6 +24,14 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (!email.includes("@") || !nome) {
+      return NextResponse.json(
+        { erro: "Informe o nome e o e-mail do comprador." },
+        { status: 400 }
+      );
+    }
+
+    const [primeiroNome, ...sobrenomePartes] = nome.split(/\s+/);
     const idempotencyKey = crypto.randomUUID();
 
     const resposta = await fetch(
@@ -40,8 +50,9 @@ export async function POST(request: NextRequest) {
           processing_mode: "automatic",
 
           payer: {
-            email: "test_user_br@testuser.com",
-            first_name: "APRO",
+            email,
+            first_name: primeiroNome,
+            ...(sobrenomePartes.length ? { last_name: sobrenomePartes.join(" ") } : {}),
           },
 
           transactions: {

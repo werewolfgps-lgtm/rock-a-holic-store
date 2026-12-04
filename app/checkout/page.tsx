@@ -379,7 +379,11 @@ async function finalizarCheckout() {
     const resposta = await fetch("/api/mercado-pago/pix", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ valor: total }),
+      body: JSON.stringify({
+        valor: total,
+        email: dados.email,
+        nome: dados.nome,
+      }),
     });
     const resultado = await resposta.json();
     if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível gerar o pagamento Pix.");
