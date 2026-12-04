@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import LogoutButton from "../LogoutButton";
 import AdminNav from "../AdminNav";
+import ProdutosCatalogoTable from "./ProdutosCatalogoTable";
 
 type Produto = {
   id: number;
@@ -12,7 +13,10 @@ type Produto = {
   slug: string;
   preco: number;
   descricao: string | null;
+  categoria: string | null;
   imagem_url: string | null;
+  imagens: string[] | null;
+  modelagem: string | null;
   ativo: boolean;
   tamanhos: string[];
   created_at: string;
@@ -57,7 +61,10 @@ export default async function AdminProdutosPage() {
       slug,
       preco,
       descricao,
+      categoria,
       imagem_url,
+      imagens,
+      modelagem,
       ativo,
       tamanhos,
       created_at
@@ -85,6 +92,18 @@ export default async function AdminProdutosPage() {
           </div>
 
           <div className="flex gap-3">
+            <Link
+              href="/admin/destaques"
+              className="border border-white/20 px-5 py-3 text-xs font-black uppercase tracking-[0.1em] transition hover:border-red-700 hover:text-white"
+            >
+              Escolher destaques
+            </Link>
+            <Link
+              href="/admin/produtos/importar"
+              className="border border-white/20 px-5 py-3 text-xs font-black uppercase tracking-[0.1em] transition hover:border-red-700 hover:text-white"
+            >
+              Importar catálogo
+            </Link>
             
             <Link
               href="/admin/produtos/novo"
@@ -97,113 +116,7 @@ export default async function AdminProdutosPage() {
           </div>
         </div>
 
-        <div className="mt-10 overflow-x-auto border border-white/10">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-neutral-950 text-xs uppercase tracking-[0.1em] text-neutral-500">
-              <tr>
-                <th className="px-5 py-4">ID</th>
-                <th className="px-5 py-4">Produto</th>
-                <th className="px-5 py-4">Preço</th>
-                <th className="px-5 py-4">Tamanhos</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4">Ações</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {produtos.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-10 text-center text-neutral-500"
-                  >
-                    Nenhum produto cadastrado ainda.
-                  </td>
-                </tr>
-              ) : (
-                produtos.map((produto) => (
-                  <tr
-                    key={produto.id}
-                    className="border-t border-white/10 bg-black"
-                  >
-                    <td className="px-5 py-5 font-black">
-                      #{produto.id}
-                    </td>
-
-                    <td className="px-5 py-5">
-  <div className="flex items-center gap-4">
-
-    {/* IMAGEM DO PRODUTO */}
-    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden border border-white/10 bg-neutral-950">
-      {produto.imagem_url ? (
-        <img
-          src={produto.imagem_url}
-          alt={produto.nome}
-          className="h-full w-full object-contain"
-        />
-      ) : (
-        <span className="px-2 text-center text-[10px] font-bold uppercase text-neutral-600">
-          Sem imagem
-        </span>
-      )}
-    </div>
-
-    {/* INFORMAÇÕES */}
-    <div>
-      <p className="font-black text-white">
-        {produto.nome}
-      </p>
-
-      <p className="mt-1 text-xs text-neutral-500">
-        {produto.slug}
-      </p>
-    </div>
-
-  </div>
-</td>
-
-                    <td className="px-5 py-5 font-bold text-[#e7cfaa]">
-                      {Number(produto.preco).toLocaleString(
-                        "pt-BR",
-                        {
-                          style: "currency",
-                          currency: "BRL",
-                        }
-                      )}
-                    </td>
-
-                    <td className="px-5 py-5 text-neutral-300">
-                      {produto.tamanhos?.join(", ")}
-                    </td>
-
-                    <td className="px-5 py-5">
-                      <span
-                        className={`text-xs font-black uppercase ${
-                          produto.ativo
-                            ? "text-green-500"
-                            : "text-neutral-600"
-                        }`}
-                      >
-                        {produto.ativo
-                          ? "Ativo"
-                          : "Inativo"}
-                      </span>
-                    </td>
-
-                    <td className="px-5 py-5">
-                      <Link
-                        href={`/admin/produtos/${produto.id}`}
-                        className="text-xs font-black uppercase tracking-[0.1em] text-red-500 transition hover:text-red-400"
-                      >
-                        Editar
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ProdutosCatalogoTable produtos={produtos} />
       </div>
     </main>
   );

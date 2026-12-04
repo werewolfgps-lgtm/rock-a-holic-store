@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import crypto from "crypto";
+import { colecoes } from "@/lib/colecoes";
 
 export async function POST(request: NextRequest) {
   try {
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
             slug,
             preco,
             descricao,
+            categoria,
             imagemUrl,
             imagens,
             modelagem,
@@ -60,6 +62,10 @@ export async function POST(request: NextRequest) {
         { erro: "Informe o slug do produto." },
         { status: 400 }
       );
+    }
+
+    if (!colecoes.some((colecao) => colecao.titulo === categoria)) {
+      return NextResponse.json({ erro: "Selecione uma coleção válida." }, { status: 400 });
     }
 
     const precoNumero = Number(preco);
@@ -118,6 +124,7 @@ export async function POST(request: NextRequest) {
   INSERT INTO produtos (
     nome,
     slug,
+    categoria,
     preco,
     descricao,
     imagem_url,
@@ -131,6 +138,7 @@ export async function POST(request: NextRequest) {
   VALUES (
     ${nome.trim()},
     ${slug.trim()},
+    ${categoria},
     ${precoNumero},
     ${descricao?.trim() || null},
     ${imagemUrl?.trim() || null},
@@ -145,6 +153,7 @@ export async function POST(request: NextRequest) {
     id,
     nome,
     slug,
+    categoria,
     preco,
     imagem_url,
     imagens,

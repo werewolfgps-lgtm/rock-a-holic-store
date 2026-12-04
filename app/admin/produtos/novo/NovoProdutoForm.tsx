@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { colecoes } from "@/lib/colecoes";
 
 export default function NovoProdutoForm() {
   const router = useRouter();
@@ -12,6 +13,7 @@ export default function NovoProdutoForm() {
   const [slug, setSlug] = useState("");
   const [preco, setPreco] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [categoria, setCategoria] = useState<string>(colecoes[1].titulo);
   const [imagemUrl, setImagemUrl] = useState("");
   const [ativo, setAtivo] = useState(true);
   const [modelagem, setModelagem] = useState("");
@@ -132,6 +134,7 @@ async function enviarImagensAdicionais() {
             slug,
             preco,
             descricao,
+            categoria,
             imagemUrl: imagemFinal,
             ativo,
             modelagem,
@@ -187,6 +190,13 @@ async function enviarImagensAdicionais() {
           }}
           className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none focus:border-red-700"
         />
+      </div>
+
+      <div>
+        <label className="text-xs font-black uppercase tracking-[0.15em] text-neutral-400">Coleção</label>
+        <select value={categoria} onChange={(event) => setCategoria(event.target.value)} className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none focus:border-red-700">
+          {colecoes.map((colecao) => <option key={colecao.slug} value={colecao.titulo}>{colecao.titulo}</option>)}
+        </select>
       </div>
 
       <div>

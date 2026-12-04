@@ -10,6 +10,7 @@ type Produto = {
   categoria: string | null;
   preco: number;
   imagem_url: string | null;
+  imagens: string[] | null;
   slug: string;
   descricao: string | null;
   tamanhos: string[];
@@ -80,6 +81,7 @@ const resultado = await sql`
     categoria,
     preco,
     imagem_url,
+    imagens,
     slug,
     descricao,
     tamanhos
@@ -94,14 +96,8 @@ if (resultado.length === 0) {
 }
 
 const produto = resultado[0] as Produto;
-
-const precoFormatado = Number(produto.preco).toLocaleString(
-  "pt-BR",
-  {
-    style: "currency",
-    currency: "BRL",
-  }
-);
+const imagensGaleria = [produto.imagem_url, ...(Array.isArray(produto.imagens) ? produto.imagens : [])]
+  .filter((imagem): imagem is string => Boolean(imagem));
 
   return (
     <main className="min-h-screen bg-black text-white">
@@ -115,14 +111,21 @@ const precoFormatado = Number(produto.preco).toLocaleString(
 
         <div className="mt-10 grid gap-12 lg:grid-cols-2">
           {/* IMAGEM */}
-          <div className="relative aspect-square overflow-hidden bg-[#f2f2f2]">
-            <Image
-              src={produto.imagem_url || "/logo/logo-principal.png"}
-              alt={`Camiseta ${produto.nome}`}
-              fill
-              priority
-              className="object-contain p-6"
-            />
+          <div className={`grid gap-4 ${imagensGaleria.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {(imagensGaleria.length ? imagensGaleria : ["/logo/logo-principal.png"]).map((imagem, index) => (
+              <div key={`${imagem}-${index}`} className="relative aspect-square overflow-hidden bg-[#f2f2f2]">
+                <Image
+                  src={imagem}
+                  alt={`${produto.nome} — ${index === 0 ? "costas" : index === 1 ? "frente" : `foto ${index + 1}`}`}
+                  fill
+                  priority={index === 0}
+                  className="object-contain p-4"
+                />
+                {imagensGaleria.length > 1 && <span className="absolute bottom-3 left-3 bg-black/80 px-3 py-2 text-[10px] font-black uppercase tracking-[0.15em] text-white">
+                  {index === 0 ? "Costas" : index === 1 ? "Frente" : `Foto ${index + 1}`}
+                </span>}
+              </div>
+            ))}
           </div>
 
           {/* INFORMAÇÕES */}
@@ -135,8 +138,8 @@ const precoFormatado = Number(produto.preco).toLocaleString(
               {produto.nome}
             </h1>
 
-            <p className="mt-6 text-3xl font-bold text-[#e7cfaa]">
-              {produto.preco}
+            <p className="mt-6 text-lg font-bold text-[#e7cfaa]">
+              A partir de R$ 69,90 · escolha o modelo da peça
             </p>
 
             <p className="mt-7 max-w-xl leading-8 text-neutral-400">
@@ -146,7 +149,6 @@ const precoFormatado = Number(produto.preco).toLocaleString(
             {/* TAMANHOS */}
             <ProductDetails
                nome={produto.nome}
-              preco={precoFormatado}
              imagem={
             produto.imagem_url ||
              "/logo/logo-principal.png"
@@ -157,9 +159,9 @@ const precoFormatado = Number(produto.preco).toLocaleString(
             {/* DETALHES */}
             <div className="mt-10 border-t border-white/10 pt-7">
               <div className="space-y-3 text-sm text-neutral-400">
-                <p>• Camiseta unissex</p>
+                <p>• Camiseta masculina ou feminina, oversized ou moletom</p>
                 <p>• Estampa em alta definição</p>
-                <p>• Tamanhos P, M, G e GG</p>
+                <p>• Tamanhos disponíveis variam conforme o modelo</p>
                 <p>• Produto Rock-a-Holic Store</p>
               </div>
             </div>

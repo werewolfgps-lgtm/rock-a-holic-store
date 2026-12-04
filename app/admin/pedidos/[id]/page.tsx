@@ -8,6 +8,7 @@ import StatusPedido from "./StatusPedido";
 type ItemPedido = {
   nome: string;
   preco: string;
+  modelo?: string;
   tamanho: string;
   quantidade: number;
   imagem?: string;
@@ -235,7 +236,7 @@ export default async function PedidoDetalhesPage({
                   <p className="font-bold">{item.nome}</p>
 
                   <p className="mt-1 text-sm text-neutral-500">
-                    Tamanho {item.tamanho} · Qtd. {item.quantidade}
+                    {item.modelo ? `${item.modelo} · ` : ""}Tamanho {item.tamanho} · Qtd. {item.quantidade}
                   </p>
                 </div>
 

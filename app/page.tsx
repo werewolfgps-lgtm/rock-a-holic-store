@@ -1,7 +1,11 @@
 import Image from "next/image";
 import HeroCarousel from "@/components/HeroCarousel";
 import CartButton from "@/components/CartButton";
+import FeaturedProductsCarousel from "@/components/FeaturedProductsCarousel";
+import Link from "next/link";
 import { neon } from "@neondatabase/serverless";
+import { colecoes } from "@/lib/colecoes";
+import ColecoesDestaque, { type ProdutoColecao } from "@/components/ColecoesDestaque";
 
 type Produto = {
   id: number;
@@ -11,6 +15,10 @@ type Produto = {
   imagem_url: string | null;
   slug: string;
 };
+
+function nomeDaPasta(produto: ProdutoColecao) {
+  return produto.descricao?.split(" — ")[0]?.trim() || produto.nome;
+}
 
 export default async function Home() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -30,9 +38,43 @@ export default async function Home() {
       imagem_url,
       slug
     FROM produtos
-    WHERE ativo = TRUE
-    ORDER BY id DESC
+    WHERE ativo = TRUE AND destaque = TRUE
+    ORDER BY ordem_destaque ASC NULLS LAST, id DESC
+    LIMIT 9
   `) as Produto[];
+
+  const produtosDasColecoes = (await sql`
+    SELECT id, nome, imagem_url, descricao, categoria
+    FROM produtos
+    WHERE ativo = TRUE
+      AND imagem_url IS NOT NULL
+      AND categoria IS NOT NULL
+    ORDER BY nome ASC
+  `) as ProdutoColecao[];
+
+  const colecoesComProdutos = colecoes.map((colecao) => {
+    const porPasta = new Map<string, ProdutoColecao[]>();
+    for (const produto of produtosDasColecoes.filter((item) => item.categoria === colecao.titulo)) {
+      const pasta = nomeDaPasta(produto);
+      porPasta.set(pasta, [...(porPasta.get(pasta) || []), produto]);
+    }
+
+    const grupos = [...porPasta.values()];
+    const imagens: ProdutoColecao[] = [];
+    for (let rodada = 0; imagens.length < 6; rodada += 1) {
+      let adicionouProduto = false;
+      for (const grupo of grupos) {
+        if (grupo[rodada]) {
+          imagens.push(grupo[rodada]);
+          adicionouProduto = true;
+          if (imagens.length === 6) break;
+        }
+      }
+      if (!adicionouProduto) break;
+    }
+
+    return { ...colecao, produtos: imagens };
+  });
 
   return (
     <main className="min-h-screen bg-black text-white">
@@ -54,7 +96,7 @@ export default async function Home() {
             <a className="transition hover:text-red-500" href="#">
               Início
             </a>
-            <a className="transition hover:text-red-500" href="#loja">
+            <a className="transition hover:text-red-500" href="/loja">
               Loja
             </a>
             <a className="transition hover:text-red-500" href="#colecoes">
@@ -92,50 +134,15 @@ export default async function Home() {
               DESTAQUES DA ROCK-A-HOLIC
             </h2>
           </div>
-          <a
-            href="#"
+          <Link
+            href="/loja"
             className="text-sm font-bold uppercase tracking-widest text-neutral-400 hover:text-white"
           >
             Ver toda a loja →
-          </a>
+          </Link>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {produtos.map((produto) => (
-            <article key={produto.id} className="group">
-              <div className="relative aspect-[4/5] overflow-hidden bg-[#f2f2f2] p-3">
-  <Image
-    src={produto.imagem_url || "/logo/logo-principal.png"}
-    alt={`Camiseta ${produto.nome}`}
-    fill
-    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-    className="object-contain p-1 transition duration-500 group-hover:scale-[1.02]"
-  />
-</div>
-
-              <p className="mt-5 text-xs font-bold uppercase tracking-widest text-red-500">
-                {produto.categoria || "Rock-a-Holic"}
-              </p>
-
-              <h3 className="mt-2 text-xl font-bold">{produto.nome}</h3>
-
-              <p className="mt-2 font-semibold text-neutral-400">
-  {Number(produto.preco).toLocaleString("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-})}
-</p>
-
-<a
-  href={`/produto/${produto.slug}`}
-  className="mt-5 inline-flex w-full items-center justify-center border border-white/20 px-5 py-3 text-xs font-black uppercase tracking-[0.15em] transition hover:border-red-700 hover:bg-red-700"
->
-  Ver produto
-</a>
-
-</article>
-          ))}
-        </div>
+        <FeaturedProductsCarousel produtos={produtos} />
       </section>
 
       {/* COLEÇÕES */}
@@ -149,29 +156,13 @@ export default async function Home() {
             Nossas coleções
           </h2>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {["Guitarras", "Rock Classics", "Autorais"].map((colecao) => (
-              <div
-                key={colecao}
-                className="group flex min-h-64 items-end border border-white/10 bg-black p-7 transition hover:border-red-600"
-              >
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.3em] text-neutral-500">
-                    Rock-a-Holic
-                  </p>
-                  <h3 className="mt-2 text-3xl font-black uppercase transition group-hover:text-red-500">
-                    {colecao}
-                  </h3>
-                </div>
-              </div>
-            ))}
-          </div>
+          <ColecoesDestaque colecoes={colecoesComProdutos} />
         </div>
       </section>
 
       {/* SOBRE */}
-      <section id="sobre" className="mx-auto max-w-7xl px-6 py-28">
-        <div className="grid gap-12 md:grid-cols-2">
+      <section className="mx-auto max-w-7xl px-6 pt-16 pb-28">
+        <div id="sobre" className="grid scroll-mt-56 gap-12 md:grid-cols-2">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.3em] text-red-500">
               Sobre a marca
@@ -241,16 +232,19 @@ export default async function Home() {
           <div>
             <p className="font-bold uppercase">Navegue</p>
             <div className="mt-4 space-y-2 text-sm text-neutral-500">
-              <p>Loja</p>
-              <p>Coleções</p>
-              <p>Sobre nós</p>
-              <p>Contato</p>
+              <Link href="/loja" className="block transition hover:text-white">Loja</Link>
+              <Link href="/#colecoes" className="block transition hover:text-white">Coleções</Link>
+              <a href="#sobre" className="block transition hover:text-white">Sobre nós</a>
+              <a href="https://wa.link/ffph6q" target="_blank" rel="noopener noreferrer" className="block transition hover:text-white">Contato</a>
             </div>
           </div>
 
           <div>
             <p className="font-bold uppercase">Siga a Rock-a-Holic</p>
-            <p className="mt-4 text-sm text-neutral-500">Instagram</p>
+            <div className="mt-4 space-y-2 text-sm text-neutral-500">
+              <a href="https://www.instagram.com/rockaholic.store" target="_blank" rel="noopener noreferrer" className="block transition hover:text-white">Instagram</a>
+              <a href="https://www.tiktok.com/@rockaholic.store" target="_blank" rel="noopener noreferrer" className="block transition hover:text-white">TikTok</a>
+            </div>
           </div>
         </div>
 

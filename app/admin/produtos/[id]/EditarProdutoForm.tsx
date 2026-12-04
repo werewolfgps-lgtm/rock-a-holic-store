@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { colecoes } from "@/lib/colecoes";
 
 type Produto = {
   id: number;
@@ -9,6 +10,7 @@ type Produto = {
   slug: string;
   preco: number;
   descricao: string | null;
+  categoria: string | null;
   imagem_url: string | null;
   imagens: string[];
   ativo: boolean;
@@ -31,6 +33,7 @@ export default function EditarProdutoForm({
   const [descricao, setDescricao] = useState(
     produto.descricao || ""
   );
+  const [categoria, setCategoria] = useState(produto.categoria || "");
   const [imagemUrl, setImagemUrl] = useState( produto.imagem_url || "");
   const [imagemArquivo, setImagemArquivo] =
     useState<File | null>(null);
@@ -162,6 +165,7 @@ export default function EditarProdutoForm({
           slug,
           preco,
           descricao,
+          categoria,
           imagemUrl: imagemFinal,
           imagens: imagensFinais,
            ativo,
@@ -212,6 +216,14 @@ export default function EditarProdutoForm({
           }
           className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none focus:border-red-700"
         />
+      </div>
+
+      <div>
+        <label className="text-xs font-black uppercase tracking-[0.15em] text-neutral-400">Coleção</label>
+        <select value={categoria} onChange={(event) => setCategoria(event.target.value)} className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none focus:border-red-700">
+          <option value="">Sem coleção</option>
+          {colecoes.map((colecao) => <option key={colecao.slug} value={colecao.titulo}>{colecao.titulo}</option>)}
+        </select>
       </div>
 
       <div>
@@ -299,11 +311,11 @@ export default function EditarProdutoForm({
 {/* GALERIA DE IMAGENS */}
 <div>
   <label className="text-xs font-black uppercase tracking-[0.15em] text-neutral-400">
-    Imagens adicionais
+    Foto da frente (opcional)
   </label>
 
   <p className="mt-2 text-xs text-neutral-500">
-    Selecione outras fotos para a galeria do produto.
+    Escolha manualmente a foto da frente desta estampa. A imagem principal será exibida como costas e esta foto como frente.
   </p>
 
   {imagensExistentes.length > 0 && (
@@ -321,7 +333,7 @@ export default function EditarProdutoForm({
           <div className="aspect-square overflow-hidden">
             <img
               src={imagem}
-              alt={`Imagem atual ${index + 1}`}
+              alt={`Foto adicional atual ${index + 1}`}
               className="h-full w-full object-contain"
             />
           </div>
@@ -347,6 +359,7 @@ export default function EditarProdutoForm({
     type="file"
     accept="image/*"
     multiple
+    aria-label="Selecionar foto da frente ou outras fotos do produto"
     onChange={(event) => {
       const novosArquivos = Array.from(
         event.target.files || []

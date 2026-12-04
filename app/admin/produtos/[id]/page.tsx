@@ -11,6 +11,7 @@ type Produto = {
   slug: string;
   preco: number;
   descricao: string | null;
+  categoria: string | null;
   imagem_url: string | null;
   imagens: string[];
   modelagem: string | null;
@@ -64,6 +65,7 @@ export default async function EditarProdutoPage({
       slug,
       preco,
       descricao,
+      categoria,
       imagem_url,
       imagens,
       modelagem,

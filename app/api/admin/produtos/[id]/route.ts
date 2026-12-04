@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import crypto from "crypto";
+import { colecoes } from "@/lib/colecoes";
 
 export async function PUT(
   request: NextRequest,
@@ -59,6 +60,7 @@ export async function PUT(
       slug,
       preco,
       descricao,
+      categoria,
       imagemUrl,
       imagens,
       modelagem,
@@ -78,6 +80,10 @@ export async function PUT(
         { erro: "Informe o slug do produto." },
         { status: 400 }
       );
+    }
+
+    if (categoria && !colecoes.some((colecao) => colecao.titulo === categoria)) {
+      return NextResponse.json({ erro: "Selecione uma coleção válida." }, { status: 400 });
     }
 
     const precoNumero = Number(preco);
@@ -143,6 +149,7 @@ export async function PUT(
       SET
         nome = ${nome.trim()},
         slug = ${slug.trim()},
+        categoria = ${categoria || null},
         preco = ${precoNumero},
         descricao = ${descricao?.trim() || null},
         imagem_url = ${imagemUrl?.trim() || null},
@@ -156,6 +163,7 @@ export async function PUT(
         id,
         nome,
         slug,
+        categoria,
         preco,
         imagem_url,
         imagens,
@@ -181,5 +189,51 @@ export async function PUT(
       },
       { status: 500 }
     );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const senhaAdmin = process.env.ADMIN_PASSWORD;
+    const databaseUrl = process.env.DATABASE_URL;
+
+    if (!senhaAdmin) {
+      return NextResponse.json({ erro: "Senha administrativa não configurada." }, { status: 500 });
+    }
+    if (!databaseUrl) {
+      return NextResponse.json({ erro: "Banco de dados não configurado." }, { status: 500 });
+    }
+
+    const tokenSalvo = request.cookies.get("rockaholic-admin")?.value;
+    const tokenEsperado = crypto.createHash("sha256")
+      .update(`${senhaAdmin}-rockaholic-admin`)
+      .digest("hex");
+    if (!tokenSalvo || tokenSalvo !== tokenEsperado) {
+      return NextResponse.json({ erro: "Acesso não autorizado." }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const produtoId = Number(id);
+    if (!Number.isInteger(produtoId) || produtoId <= 0) {
+      return NextResponse.json({ erro: "Produto inválido." }, { status: 400 });
+    }
+
+    const sql = neon(databaseUrl);
+    const resultado = await sql`
+      DELETE FROM produtos
+      WHERE id = ${produtoId}
+      RETURNING id
+    `;
+    if (resultado.length === 0) {
+      return NextResponse.json({ erro: "Produto não encontrado." }, { status: 404 });
+    }
+
+    return NextResponse.json({ sucesso: true, id: produtoId });
+  } catch (error) {
+    console.error("Erro ao excluir produto:", error);
+    return NextResponse.json({ erro: "Não foi possível excluir o produto." }, { status: 500 });
   }
 }

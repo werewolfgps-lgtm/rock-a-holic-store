@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 type ItemCarrinho = {
   nome: string;
   preco: string;
+  modelo?: string;
   tamanho: string;
   quantidade: number;
   imagem?: string;
@@ -17,6 +18,7 @@ export default function MiniCarrinho() {
   const [cep, setCep] = useState("");
   const [calculandoFrete, setCalculandoFrete] = useState(false);
   const [erroFrete, setErroFrete] = useState("");
+  const [urlAutorizacaoFrete, setUrlAutorizacaoFrete] = useState("");
   const [fretes, setFretes] = useState<any[]>([]);
   const [freteSelecionado, setFreteSelecionado] = useState<any | null>(null);
 
@@ -190,6 +192,7 @@ const total = subtotal + valorFrete;
   try {
     setCalculandoFrete(true);
     setErroFrete("");
+    setUrlAutorizacaoFrete("");
     setFretes([]);
     setFreteSelecionado(null);
     localStorage.removeItem("rockaholic-frete");
@@ -216,6 +219,7 @@ const total = subtotal + valorFrete;
     const resultado = await resposta.json();
 
     if (!resposta.ok) {
+      setUrlAutorizacaoFrete(resultado.urlAutorizacao || "");
       throw new Error(
         resultado.erro || "Não foi possível calcular o frete."
       );
@@ -228,7 +232,7 @@ const total = subtotal + valorFrete;
     setFretes(opcoesValidas);
   } catch (error) {
     console.error(error);
-    setErroFrete("Não foi possível calcular o frete para este CEP.");
+    setErroFrete(error instanceof Error ? error.message : "Não foi possível calcular o frete para este CEP.");
   } finally {
     setCalculandoFrete(false);
   }
@@ -303,6 +307,7 @@ const total = subtotal + valorFrete;
       </p>
 
       <p className="mt-1 text-xs text-neutral-300">
+        {item.modelo && <span className="mb-1 block">Modelo: {item.modelo}</span>}
         Tamanho: {item.tamanho}
       </p>
 
@@ -389,6 +394,7 @@ const total = subtotal + valorFrete;
   {erroFrete && (
     <p className="mt-2 text-xs font-bold text-red-500">
       {erroFrete}
+      {urlAutorizacaoFrete && <a href={urlAutorizacaoFrete} className="mt-2 block underline" target="_blank" rel="noopener noreferrer">Reconectar conta do Melhor Envio →</a>}
     </p>
   )}
   {/* OPÇÕES DE ENTREGA */}

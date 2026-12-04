@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 type ItemCarrinho = {
   nome: string;
   preco: string;
+  modelo?: string;
   tamanho: string;
   quantidade: number;
   imagem?: string;
@@ -18,6 +19,7 @@ const [itens, setItens] = useState<ItemCarrinho[]>([]);
 const [cep, setCep] = useState("");
 const [calculandoFrete, setCalculandoFrete] = useState(false);
 const [erroFrete, setErroFrete] = useState("");
+const [urlAutorizacaoFrete, setUrlAutorizacaoFrete] = useState("");
 const [fretes, setFretes] = useState<any[]>([]);
 const [freteSelecionado, setFreteSelecionado] = useState<any | null>(null);
 
@@ -124,6 +126,7 @@ const totalComFrete = total + valorFrete;
   try {
     setCalculandoFrete(true);
     setErroFrete("");
+    setUrlAutorizacaoFrete("");
     setFretes([]);
     setFreteSelecionado(null);
     localStorage.removeItem("rockaholic-frete");
@@ -145,6 +148,7 @@ const totalComFrete = total + valorFrete;
     const dados = await resposta.json();
 
     if (!resposta.ok) {
+      setUrlAutorizacaoFrete(dados.urlAutorizacao || "");
       throw new Error(
         dados.erro || "Não foi possível calcular o frete."
       );
@@ -178,9 +182,7 @@ setFretes([retiradaLocal, ...opcoesValidas]);
   } catch (error) {
     console.error(error);
 
-    setErroFrete(
-      "Não foi possível calcular o frete. Tente novamente."
-    );
+    setErroFrete(error instanceof Error ? error.message : "Não foi possível calcular o frete. Tente novamente.");
   } finally {
     setCalculandoFrete(false);
   }
@@ -280,6 +282,7 @@ useEffect(() => {
 </Link>
 
                     <p className="mt-3 text-sm text-neutral-400">
+                      {item.modelo && <span className="block">Modelo: {item.modelo}</span>}
                       Tamanho: {item.tamanho}
                     </p>
 
@@ -383,6 +386,7 @@ useEffect(() => {
   {erroFrete && (
     <p className="mt-3 text-xs text-red-500">
       {erroFrete}
+      {urlAutorizacaoFrete && <a href={urlAutorizacaoFrete} className="mt-2 block underline" target="_blank" rel="noopener noreferrer">Reconectar conta do Melhor Envio →</a>}
     </p>
   )}
 

@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useRouter } from "next/navigation";
+import { CardPayment, initMercadoPago } from "@mercadopago/sdk-react";
 
 type ItemCarrinho = {
   nome: string;
   preco: string;
+  modelo?: string;
   tamanho: string;
   quantidade: number;
 };
@@ -15,6 +17,13 @@ type ItemCarrinho = {
 export default function CheckoutPage() {
 
   const router = useRouter();
+  const chavePublicaMercadoPago = process.env.NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY;
+
+  useEffect(() => {
+    if (chavePublicaMercadoPago) {
+      initMercadoPago(chavePublicaMercadoPago, { locale: "pt-BR" });
+    }
+  }, [chavePublicaMercadoPago]);
 
   const [itens, setItens] = useState<ItemCarrinho[]>([]);
 
@@ -32,10 +41,12 @@ export default function CheckoutPage() {
   });
 const [gerandoPix, setGerandoPix] = useState(false);
 const [erroPagamento, setErroPagamento] = useState("");
+const [metodoPagamento, setMetodoPagamento] = useState<"pix" | "cartao">("pix");
 const [qrCodeImagem, setQrCodeImagem] = useState("");
 const [pix, setPix] = useState<{
   orderId: string;
   status: string;
+  metodo: "pix" | "cartao";
   qrCode: string | null;
   ticketUrl: string | null;
 } | null>(null);
@@ -57,6 +68,7 @@ const [frete, setFrete] = useState<{
 const [opcoesFrete, setOpcoesFrete] = useState<any[]>([]);
 const [recalculandoFrete, setRecalculandoFrete] = useState(false);
 const [avisoFrete, setAvisoFrete] = useState("");
+const [urlAutorizacaoFrete, setUrlAutorizacaoFrete] = useState("");
 
   useEffect(() => {
   const carrinhoSalvo = localStorage.getItem("rockaholic-carrinho");
@@ -86,7 +98,7 @@ const [avisoFrete, setAvisoFrete] = useState("");
     return;
   }
 
-  if (pix.status === "processed") {
+  if (["processed", "failed", "rejected", "cancelled"].includes(pix.status)) {
     return;
   }
 
@@ -198,6 +210,7 @@ async function recalcularFreteCheckout(cepDestino: string) {
    try {
     setRecalculandoFrete(true);
     setOpcoesFrete([]);
+    setUrlAutorizacaoFrete("");
 
     const totalItens = itens.reduce(
       (soma, item) => soma + item.quantidade,
@@ -221,6 +234,7 @@ async function recalcularFreteCheckout(cepDestino: string) {
     const resultado = await resposta.json();
 
     if (!resposta.ok) {
+      setUrlAutorizacaoFrete(resultado.urlAutorizacao || "");
       throw new Error(
         resultado.erro ||
           "Não foi possível recalcular o frete."
@@ -251,9 +265,7 @@ async function recalcularFreteCheckout(cepDestino: string) {
   } catch (error) {
     console.error(error);
 
-    setAvisoFrete(
-      "Não foi possível recalcular o frete para este CEP."
-    );
+    setAvisoFrete(error instanceof Error ? error.message : "Não foi possível recalcular o frete para este CEP.");
   } finally {
     setRecalculandoFrete(false);
   }
@@ -317,41 +329,46 @@ if (precisaRecalcular) {
 }
   
 // FINALIZA O CHECKOUT
-async function finalizarCheckout(
-  event: FormEvent<HTMLFormElement>
-) {
-  event.preventDefault();
-
-  // VALIDAÇÃO DOS DADOS OBRIGATÓRIOS DE ENTREGA
-if (
-  !dados.cep.trim() ||
-  !dados.numero.trim() ||
-  !dados.endereco.trim() ||
-  !dados.bairro.trim() ||
-  !dados.cidade.trim() ||
-  !dados.estado.trim()
-) {
-  alert(
-    "Preencha todos os dados de entrega antes de continuar: CEP, número, endereço, bairro, cidade e estado."
-  );
-
-  return;
-}
-
-const cepLimpo = dados.cep.replace(/\D/g, "");
-
-if (cepLimpo.length !== 8) {
-  alert("Informe um CEP válido com 8 dígitos.");
-  return;
-}
-
-  if (itens.length === 0) {
-    alert("Seu carrinho está vazio.");
-    return;
+function validarDadosDaCompra() {
+  if (!dados.nome.trim() || !dados.email.trim() || !dados.telefone.trim()) {
+    return "Preencha nome, e-mail e telefone antes de pagar.";
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email.trim())) {
+    return "Informe um e-mail válido.";
+  }
+  if (!dados.cep.trim() || !dados.numero.trim() || !dados.endereco.trim() || !dados.bairro.trim() || !dados.cidade.trim() || !dados.estado.trim()) {
+    return "Preencha todos os dados de entrega antes de continuar.";
+  }
+  if (dados.cep.replace(/\D/g, "").length !== 8) {
+    return "Informe um CEP válido com 8 dígitos.";
+  }
+  if (itens.length === 0) return "Seu carrinho está vazio.";
+  if (!frete) return "Selecione uma forma de entrega antes de continuar.";
+  return "";
+}
 
-  if (!frete) {
-    alert("Nenhuma forma de entrega foi selecionada.");
+async function salvarPedidoPendente(orderId: string, statusPagamento: string) {
+  const resposta = await fetch("/api/pedidos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mercadoPagoOrderId: orderId,
+      statusPagamento,
+      cliente: dados,
+      frete,
+      subtotal,
+      total,
+      itens,
+    }),
+  });
+  const resultado = await resposta.json();
+  if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível registrar o pedido.");
+}
+
+async function finalizarCheckout() {
+  const erroValidacao = validarDadosDaCompra();
+  if (erroValidacao) {
+    setErroPagamento(erroValidacao);
     return;
   }
 
@@ -361,73 +378,73 @@ if (cepLimpo.length !== 8) {
 
     const resposta = await fetch("/api/mercado-pago/pix", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        valor: total,
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ valor: total }),
     });
-
     const resultado = await resposta.json();
-
-    if (!resposta.ok) {
-      throw new Error(
-        resultado.erro ||
-          "Não foi possível gerar o pagamento Pix."
-      );
-    }
+    if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível gerar o pagamento Pix.");
 
     setPix({
       orderId: resultado.orderId,
       status: resultado.status,
+      metodo: "pix",
       qrCode: resultado.qrCode,
       ticketUrl: resultado.ticketUrl,
     });
-
-    // SALVA O PEDIDO AINDA PENDENTE.
-// Assim o webhook consegue confirmá-lo mesmo se o cliente fechar a página.
-const respostaPedidoPendente = await fetch("/api/pedidos", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    mercadoPagoOrderId: resultado.orderId,
-    statusPagamento: resultado.status,
-    cliente: dados,
-    frete,
-    subtotal,
-    total,
-    itens,
-  }),
-});
-
-const pedidoPendente = await respostaPedidoPendente.json();
-
-if (!respostaPedidoPendente.ok) {
-  throw new Error(
-    pedidoPendente.erro ||
-      "Não foi possível registrar o pedido."
-  );
-}
+    await salvarPedidoPendente(resultado.orderId, resultado.status);
 
     if (resultado.qrCode) {
-  const imagemQrCode = await QRCode.toDataURL(resultado.qrCode, {
-    width: 280,
-    margin: 2,
-  });
-
-  setQrCodeImagem(imagemQrCode);
-}
+      const imagemQrCode = await QRCode.toDataURL(resultado.qrCode, { width: 280, margin: 2 });
+      setQrCodeImagem(imagemQrCode);
+    }
   } catch (error) {
     console.error(error);
+    setErroPagamento(error instanceof Error ? error.message : "Não foi possível gerar o pagamento Pix.");
+  } finally {
+    setGerandoPix(false);
+  }
+}
 
-    setErroPagamento(
-      error instanceof Error
-        ? error.message
-        : "Não foi possível gerar o pagamento Pix."
-    );
+async function processarPagamentoCartao(formData: any, additionalData: any) {
+  const erroValidacao = validarDadosDaCompra();
+  if (erroValidacao) {
+    setErroPagamento(erroValidacao);
+    throw new Error(erroValidacao);
+  }
+
+  try {
+    setGerandoPix(true);
+    setErroPagamento("");
+    const resposta = await fetch("/api/mercado-pago/cartao", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        valor: total,
+        token: formData.token,
+        paymentMethodId: formData.payment_method_id,
+        tipoPagamento: additionalData?.paymentTypeId || "credit_card",
+        parcelas: formData.installments,
+        issuerId: formData.issuer_id,
+        identificacao: formData.payer?.identification,
+        email: formData.payer?.email || dados.email,
+        nome: dados.nome,
+      }),
+    });
+    const resultado = await resposta.json();
+    if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível processar o cartão.");
+
+    await salvarPedidoPendente(resultado.orderId, resultado.status);
+    setPix({
+      orderId: resultado.orderId,
+      status: resultado.status === "processed" ? "created" : resultado.status,
+      metodo: "cartao",
+      qrCode: null,
+      ticketUrl: null,
+    });
+  } catch (error) {
+    console.error(error);
+    setErroPagamento(error instanceof Error ? error.message : "Não foi possível processar o cartão.");
+    throw error;
   } finally {
     setGerandoPix(false);
   }
@@ -453,9 +470,7 @@ if (!respostaPedidoPendente.ok) {
           </h1>
         </div>
 
-        <form
-          onSubmit={finalizarCheckout}
-          noValidate
+        <div
           className="mt-12 grid gap-10 lg:grid-cols-[1fr_380px]"
 >
         
@@ -507,10 +522,12 @@ if (!respostaPedidoPendente.ok) {
                     type="tel"
                     required
                     value={dados.telefone}
+                    placeholder="Ex.: 11912345678"
+                    autoComplete="tel"
                     onChange={(event) =>
                       atualizarCampo("telefone", event.target.value)
                     }
-                    className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none focus:border-red-700"
+                    className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none placeholder:text-neutral-600 focus:border-red-700"
                   />
                 </div>
               </div>
@@ -559,6 +576,34 @@ if (!respostaPedidoPendente.ok) {
   </p>
 )}
 
+{frete && (
+  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-red-700/50 bg-black p-4 sm:col-span-2">
+    <div>
+      <p className="text-[10px] font-black uppercase tracking-[0.15em] text-neutral-500">Forma de envio selecionada</p>
+      <p className="mt-1 text-sm font-bold text-white">{frete.empresa ? `${frete.empresa} - ${frete.nome}` : frete.nome}</p>
+      <p className="mt-1 text-xs text-neutral-400">{frete.preco === 0 ? "Grátis" : frete.preco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+    </div>
+    <button
+      type="button"
+      onClick={() => {
+        const cepDestino = dados.cep.replace(/\D/g, "");
+        if (cepDestino.length !== 8) {
+          setAvisoFrete("Informe um CEP válido para carregar as formas de envio.");
+          return;
+        }
+        setFrete(null);
+        localStorage.removeItem("rockaholic-frete");
+        setAvisoFrete("Carregando outras formas de envio...");
+        recalcularFreteCheckout(cepDestino);
+      }}
+      disabled={recalculandoFrete}
+      className="border border-white/20 px-4 py-3 text-[10px] font-black uppercase tracking-[0.12em] text-white transition hover:border-red-700 disabled:opacity-50"
+    >
+      {recalculandoFrete ? "Carregando..." : "Alterar forma de envio"}
+    </button>
+  </div>
+)}
+
 {/* FORMAS DE ENTREGA RECALCULADAS NO CHECKOUT */}
 {dados.cep.replace(/\D/g, "").length === 8 &&
   (recalculandoFrete || avisoFrete || opcoesFrete.length > 0) && (
@@ -573,6 +618,7 @@ if (!respostaPedidoPendente.ok) {
         {avisoFrete && (
           <p className="text-xs font-bold text-[#e7cfaa]">
             {avisoFrete}
+            {urlAutorizacaoFrete && <a href={urlAutorizacaoFrete} className="mt-2 block underline" target="_blank" rel="noopener noreferrer">Reconectar conta do Melhor Envio →</a>}
           </p>
         )}
 
@@ -815,6 +861,7 @@ if (!respostaPedidoPendente.ok) {
                   </p>
 
                   <p className="mt-1 text-xs text-neutral-500">
+                    {item.modelo && <>Modelo {item.modelo} · </>}
                     Tamanho {item.tamanho} · Qtd. {item.quantidade}
                   </p>
                 </div>
@@ -881,13 +928,38 @@ if (!respostaPedidoPendente.ok) {
   </div>
 </div>
 
-<button
-  type="submit"
-  disabled={gerandoPix}
-  className="mt-7 w-full bg-red-700 px-6 py-5 text-xs font-black uppercase tracking-[0.15em] transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
->
-  {gerandoPix ? "Gerando Pix..." : "Pagar com Pix"}
-</button>
+<div className="mt-7">
+  <p className="mb-3 text-xs font-black uppercase tracking-[0.15em] text-neutral-400">Forma de pagamento</p>
+  <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Forma de pagamento">
+    <button type="button" role="tab" disabled={Boolean(pix && !["failed", "rejected", "cancelled"].includes(pix.status)) || gerandoPix} aria-selected={metodoPagamento === "pix"} onClick={() => { setMetodoPagamento("pix"); setErroPagamento(""); }} className={`border px-4 py-3 text-xs font-black uppercase transition disabled:cursor-not-allowed disabled:opacity-50 ${metodoPagamento === "pix" ? "border-red-700 bg-red-700 text-white" : "border-white/15 text-neutral-400 hover:border-white/40"}`}>Pix</button>
+    <button type="button" role="tab" disabled={Boolean(pix && !["failed", "rejected", "cancelled"].includes(pix.status)) || gerandoPix} aria-selected={metodoPagamento === "cartao"} onClick={() => { setMetodoPagamento("cartao"); setErroPagamento(""); }} className={`border px-4 py-3 text-xs font-black uppercase transition disabled:cursor-not-allowed disabled:opacity-50 ${metodoPagamento === "cartao" ? "border-red-700 bg-red-700 text-white" : "border-white/15 text-neutral-400 hover:border-white/40"}`}>Cartão</button>
+  </div>
+</div>
+
+{metodoPagamento === "pix" ? (
+  <button
+    type="button"
+    onClick={finalizarCheckout}
+    disabled={gerandoPix}
+    className="mt-4 w-full bg-red-700 px-6 py-5 text-xs font-black uppercase tracking-[0.15em] transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    {gerandoPix ? "Gerando Pix..." : "Pagar com Pix"}
+  </button>
+) : (
+  <div className="mt-4">
+    {chavePublicaMercadoPago ? (
+      <CardPayment
+        initialization={{ amount: Number(total.toFixed(2)), payer: { email: dados.email } }}
+        customization={{ paymentMethods: { maxInstallments: 12 } }}
+        locale="pt-BR"
+        onSubmit={processarPagamentoCartao}
+        onError={() => setErroPagamento("Não foi possível carregar o formulário do cartão. Tente novamente.")}
+      />
+    ) : (
+      <p className="text-sm text-red-500">Pagamento com cartão indisponível: chave pública do Mercado Pago não configurada.</p>
+    )}
+  </div>
+)}
 {erroPagamento && (
   <p className="mt-4 text-sm text-red-500">
     {erroPagamento}
@@ -897,7 +969,7 @@ if (!respostaPedidoPendente.ok) {
 {pix && (
   <div className="mt-6 border border-white/10 bg-black p-5">
     <p className="text-xs font-black uppercase tracking-[0.2em] text-red-600">
-      Pagamento Pix
+      Pagamento {pix.metodo === "pix" ? "Pix" : "com cartão"}
     </p>
 
     <p className="mt-3 text-sm text-neutral-400">
@@ -914,6 +986,11 @@ if (!respostaPedidoPendente.ok) {
       Seu pagamento foi confirmado com sucesso.
     </p>
   </div>
+) : ["failed", "rejected", "cancelled"].includes(pix.status) ? (
+  <div className="mt-4 border border-red-700/40 bg-red-950/20 p-4">
+    <p className="font-black uppercase text-red-500">Pagamento não aprovado</p>
+    <p className="mt-2 text-sm text-neutral-400">Tente novamente ou escolha outra forma de pagamento.</p>
+  </div>
 ) : (
   <div className="mt-4 border border-yellow-700/30 bg-yellow-950/10 p-4">
     <p className="font-bold text-yellow-500">
@@ -921,12 +998,12 @@ if (!respostaPedidoPendente.ok) {
     </p>
 
     <p className="mt-2 text-xs text-neutral-500">
-      Esta página será atualizada automaticamente após a confirmação do Pix.
+      Esta página será atualizada automaticamente após a confirmação do pagamento.
     </p>
   </div>
 )}
 
-    {pix.qrCode && pix.status !== "processed" && (
+    {pix.metodo === "pix" && pix.qrCode && pix.status !== "processed" && (
   <>
         {qrCodeImagem && (
   <div className="mt-5 flex justify-center">
@@ -965,7 +1042,7 @@ if (!respostaPedidoPendente.ok) {
       </>
     )}
 
-    {pix.ticketUrl && pix.status !== "processed" && (
+    {pix.metodo === "pix" && pix.ticketUrl && pix.status !== "processed" && (
       <a
         href={pix.ticketUrl}
         target="_blank"
@@ -978,7 +1055,7 @@ if (!respostaPedidoPendente.ok) {
   </div>
 )}
           </aside>
-        </form>
+        </div>
       </div>
     </main>
   );

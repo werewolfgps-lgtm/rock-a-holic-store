@@ -78,6 +78,26 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Erro interno no cálculo de frete:", error);
 
+    const mensagem = error instanceof Error ? error.message : "";
+    const precisaReautorizar =
+      mensagem.includes("renovar o token") ||
+      mensagem.includes("Nenhum token do Melhor Envio encontrado");
+
+    if (precisaReautorizar) {
+      const redirectUri = process.env.MELHOR_ENVIO_REDIRECT_URI;
+      const urlAutorizacao = redirectUri
+        ? new URL("/api/melhor-envio/authorize", new URL(redirectUri).origin).toString()
+        : null;
+
+      return NextResponse.json(
+        {
+          erro: "A conexão com o Melhor Envio expirou. Reconecte sua conta para calcular o frete.",
+          urlAutorizacao,
+        },
+        { status: 401 }
+      );
+    }
+
     return NextResponse.json(
       {
         erro: "Erro interno ao calcular o frete.",
