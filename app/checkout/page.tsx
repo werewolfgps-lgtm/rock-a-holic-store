@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useRouter } from "next/navigation";
 import { CardPayment, initMercadoPago } from "@mercadopago/sdk-react";
+import { formatarCpf, validarCpf } from "@/lib/cpf";
 
 type ItemCarrinho = {
   nome: string;
@@ -31,6 +32,7 @@ export default function CheckoutPage() {
     nome: "",
     email: "",
     telefone: "",
+    cpf: "",
     cep: "",
     endereco: "",
     numero: "",
@@ -330,11 +332,14 @@ if (precisaRecalcular) {
   
 // FINALIZA O CHECKOUT
 function validarDadosDaCompra() {
-  if (!dados.nome.trim() || !dados.email.trim() || !dados.telefone.trim()) {
-    return "Preencha nome, e-mail e telefone antes de pagar.";
+  if (!dados.nome.trim() || !dados.email.trim() || !dados.telefone.trim() || !dados.cpf.trim()) {
+    return "Preencha nome, e-mail, telefone e CPF antes de pagar.";
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email.trim())) {
     return "Informe um e-mail válido.";
+  }
+  if (!validarCpf(dados.cpf)) {
+    return "Informe um CPF válido.";
   }
   if (!dados.cep.trim() || !dados.numero.trim() || !dados.endereco.trim() || !dados.bairro.trim() || !dados.cidade.trim() || !dados.estado.trim()) {
     return "Preencha todos os dados de entrega antes de continuar.";
@@ -533,6 +538,29 @@ async function processarPagamentoCartao(formData: any, additionalData: any) {
                     }
                     className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none placeholder:text-neutral-600 focus:border-red-700"
                   />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-[0.15em] text-neutral-400">
+                    CPF
+                  </label>
+
+                  <input
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={14}
+                    value={formatarCpf(dados.cpf)}
+                    placeholder="000.000.000-00"
+                    onChange={(event) =>
+                      atualizarCampo("cpf", event.target.value.replace(/\D/g, "").slice(0, 11))
+                    }
+                    className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none placeholder:text-neutral-600 focus:border-red-700"
+                  />
+                  <p className="mt-2 text-xs text-neutral-500">
+                    Usado nos dados do destinatário para emissão da etiqueta de envio.
+                  </p>
                 </div>
               </div>
             </section>

@@ -22,7 +22,7 @@ export async function GET() {
   authUrl.searchParams.set("response_type", "code");
   authUrl.searchParams.set(
     "scope",
-    "shipping-calculate shipping-checkout shipping-generate shipping-print shipping-tracking cart-read cart-write"
+    "shipping-calculate shipping-checkout shipping-generate shipping-print shipping-tracking cart-read cart-write users-read"
   );
   authUrl.searchParams.set("state", state);
 

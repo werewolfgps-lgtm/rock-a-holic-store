@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { normalizarCpf, validarCpf } from "@/lib/cpf";
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,7 +18,6 @@ export async function POST(request: NextRequest) {
 
     const {
       mercadoPagoOrderId,
-      statusPagamento,
       cliente,
       frete,
       subtotal,
@@ -27,9 +27,9 @@ export async function POST(request: NextRequest) {
 
     if (
       !mercadoPagoOrderId ||
-      !statusPagamento ||
       !cliente?.nome ||
       !cliente?.email ||
+      !validarCpf(cliente?.cpf) ||
       !cliente?.cep ||
       !cliente?.endereco ||
       !cliente?.numero ||
@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
         nome_cliente,
         email_cliente,
         telefone_cliente,
+        documento_cliente,
         cep,
         endereco,
         numero,
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
         cidade,
         estado,
         frete_empresa,
+        frete_id,
         frete_nome,
         frete_preco,
         frete_prazo,
@@ -70,10 +72,11 @@ export async function POST(request: NextRequest) {
       )
       VALUES (
         ${mercadoPagoOrderId},
-        ${statusPagamento},
+        ${"pending"},
         ${cliente.nome},
         ${cliente.email},
         ${cliente.telefone || null},
+        ${normalizarCpf(cliente.cpf)},
         ${cliente.cep},
         ${cliente.endereco},
         ${cliente.numero},
@@ -82,6 +85,7 @@ export async function POST(request: NextRequest) {
         ${cliente.cidade},
         ${cliente.estado},
         ${frete?.empresa || null},
+        ${frete?.id ? String(frete.id) : null},
         ${frete?.nome || null},
         ${Number(frete?.preco || 0)},
         ${frete?.prazo ?? null},
@@ -92,7 +96,6 @@ export async function POST(request: NextRequest) {
       )
       ON CONFLICT (mercado_pago_order_id)
       DO UPDATE SET
-        status_pagamento = EXCLUDED.status_pagamento,
         updated_at = NOW()
       RETURNING id, mercado_pago_order_id, status_pagamento;
     `;

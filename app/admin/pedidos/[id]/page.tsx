@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { neon } from "@neondatabase/serverless";
 import StatusPedido from "./StatusPedido";
+import EtiquetaPedido from "./EtiquetaPedido";
+import { formatarCpf } from "@/lib/cpf";
 
 type ItemPedido = {
   nome: string;
@@ -13,7 +15,6 @@ type ItemPedido = {
   quantidade: number;
   imagem?: string;
   slug?: string;
-  status_pedido: string;
 };
 
 type Pedido = {
@@ -23,6 +24,7 @@ type Pedido = {
   nome_cliente: string;
   email_cliente: string;
   telefone_cliente: string | null;
+  documento_cliente: string | null;
   cep: string;
   endereco: string;
   numero: string;
@@ -31,6 +33,7 @@ type Pedido = {
   cidade: string;
   estado: string;
   frete_empresa: string | null;
+  frete_id: string | null;
   frete_nome: string | null;
   frete_preco: string;
   frete_prazo: number | null;
@@ -39,6 +42,10 @@ type Pedido = {
   itens: ItemPedido[];
   created_at: string;
   status_pedido: string;
+  melhor_envio_status: string | null;
+  melhor_envio_tracking: string | null;
+  melhor_envio_tracking_url: string | null;
+  melhor_envio_order_id: string | null;
 };
 
 export default async function PedidoDetalhesPage({
@@ -86,9 +93,14 @@ export default async function PedidoDetalhesPage({
       mercado_pago_order_id,
       status_pagamento,
       status_pedido,
+      melhor_envio_status,
+      melhor_envio_tracking,
+      melhor_envio_tracking_url,
+      melhor_envio_order_id,
       nome_cliente,
       email_cliente,
       telefone_cliente,
+      documento_cliente,
       cep,
       endereco,
       numero,
@@ -97,6 +109,7 @@ export default async function PedidoDetalhesPage({
       cidade,
       estado,
       frete_empresa,
+      frete_id,
       frete_nome,
       frete_preco,
       frete_prazo,
@@ -173,6 +186,10 @@ export default async function PedidoDetalhesPage({
                 <span className="text-neutral-500">Telefone:</span>{" "}
                 {pedido.telefone_cliente || "Não informado"}
               </p>
+              <p>
+                <span className="text-neutral-500">CPF:</span>{" "}
+                {pedido.documento_cliente ? formatarCpf(pedido.documento_cliente) : "Não informado"}
+              </p>
             </div>
           </section>
 
@@ -195,6 +212,31 @@ export default async function PedidoDetalhesPage({
               </p>
 
               <p>CEP: {pedido.cep}</p>
+
+              {pedido.melhor_envio_status && (
+                <div className="border-t border-white/10 pt-4">
+                  <p>
+                    <span className="text-neutral-500">Status do transporte:</span>{" "}
+                    {pedido.melhor_envio_status}
+                  </p>
+                  {pedido.melhor_envio_tracking && (
+                    <p className="mt-2">
+                      <span className="text-neutral-500">Rastreio:</span>{" "}
+                      {pedido.melhor_envio_tracking}
+                    </p>
+                  )}
+                  {pedido.melhor_envio_tracking_url && (
+                    <a
+                      href={pedido.melhor_envio_tracking_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex text-red-500 underline"
+                    >
+                      Acompanhar no Melhor Rastreio
+                    </a>
+                  )}
+                </div>
+              )}
 
               <div className="border-t border-white/10 pt-4">
                 <p>
@@ -220,6 +262,14 @@ export default async function PedidoDetalhesPage({
             </div>
           </section>
         </div>
+
+        <EtiquetaPedido
+          pedidoId={pedido.id}
+          statusPagamento={pedido.status_pagamento}
+          freteId={pedido.frete_id}
+          statusEtiqueta={pedido.melhor_envio_status}
+          etiquetaId={pedido.melhor_envio_order_id}
+        />
 
         <section className="mt-6 border border-white/10 bg-neutral-950 p-7">
           <h2 className="text-lg font-black uppercase">
