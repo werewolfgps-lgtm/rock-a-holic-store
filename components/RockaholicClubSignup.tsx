@@ -39,7 +39,7 @@ export default function RockaholicClubSignup() {
 
   return (
     <form onSubmit={inscrever} className="mx-auto mt-8 max-w-lg">
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-3">
         <input
           type="email"
           required
@@ -49,15 +49,8 @@ export default function RockaholicClubSignup() {
           onChange={(event) => setEmail(event.target.value)}
           placeholder="Seu melhor e-mail"
           aria-label="E-mail para entrar no Rock-a-Holic Club"
-          className="flex-1 bg-white px-5 py-4 text-black outline-none focus:ring-2 focus:ring-black"
+          className="w-full bg-white px-5 py-4 text-black outline-none focus:ring-2 focus:ring-black"
         />
-        <button
-          type="submit"
-          disabled={enviando || !consentimento}
-          className="bg-black px-7 py-4 font-black uppercase tracking-wider text-white transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {enviando ? "Inscrevendo..." : "Quero entrar"}
-        </button>
       </div>
 
       <label className="mt-4 flex cursor-pointer items-start gap-3 text-left text-xs leading-5 text-red-100">
@@ -73,6 +66,14 @@ export default function RockaholicClubSignup() {
           recompensa e novidades da Rock-a-Holic.
         </span>
       </label>
+
+      <button
+        type="submit"
+        disabled={enviando}
+        className="mt-4 w-full bg-black px-7 py-4 font-black uppercase tracking-wider text-white transition hover:bg-neutral-900 disabled:cursor-wait disabled:opacity-50"
+      >
+        {enviando ? "Inscrevendo..." : "Quero entrar"}
+      </button>
 
       {mensagem && (
         <p aria-live="polite" className={sucesso ? "mt-4 text-sm font-bold text-white" : "mt-4 text-sm font-bold text-black"}>
