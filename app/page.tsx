@@ -206,7 +206,7 @@ export default async function Home() {
           </p>
 
           <p className="mx-auto mt-2 max-w-2xl text-xs leading-5 text-red-200 sm:text-sm">
-            * Use o mesmo e-mail da inscrição ao comprar. O frete e a diferença de
+            *Use o mesmo e-mail da inscrição ao comprar. O frete e a diferença de
             preço de modelos como oversized ou moletom são pagos à parte.
           </p>
 
