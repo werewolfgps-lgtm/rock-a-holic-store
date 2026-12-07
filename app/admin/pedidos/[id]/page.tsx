@@ -39,6 +39,8 @@ type Pedido = {
   frete_prazo: number | null;
   subtotal: string;
   total: string;
+  cupom_clube: string | null;
+  desconto_clube_centavos: number;
   itens: ItemPedido[];
   created_at: string;
   status_pedido: string;
@@ -115,6 +117,8 @@ export default async function PedidoDetalhesPage({
       frete_prazo,
       subtotal,
       total,
+      cupom_clube,
+      desconto_clube_centavos,
       itens,
       created_at
       
@@ -331,6 +335,18 @@ export default async function PedidoDetalhesPage({
                 })}
               </span>
             </div>
+
+            {pedido.desconto_clube_centavos > 0 && (
+              <div className="flex justify-between text-green-400">
+                <span>Cupom {pedido.cupom_clube}</span>
+                <span>
+                  -{(Number(pedido.desconto_clube_centavos) / 100).toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                  })}
+                </span>
+              </div>
+            )}
 
             <div className="flex justify-between">
               <span className="text-neutral-500">Frete</span>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { neon } from "@neondatabase/serverless";
 import { colecoes } from "@/lib/colecoes";
 import ColecoesDestaque, { type ProdutoColecao } from "@/components/ColecoesDestaque";
+import RockaholicClubSignup from "@/components/RockaholicClubSignup";
 
 type Produto = {
   id: number;
@@ -199,21 +200,14 @@ export default async function Home() {
             Entre para o Rock-a-Holic Club
           </h2>
 
-          <p className="mx-auto mt-4 max-w-xl text-red-100">
-            Novas coleções, lançamentos e novidades direto para você.
+          <p className="mx-auto mt-4 max-w-2xl text-red-100">
+            Inscreva-se e, a cada 10 compras pagas feitas depois do cadastro, receba
+            por e-mail um cupom de R$ 69,90 para usar na loja. Use o mesmo e-mail da
+            inscrição ao comprar. O frete e a diferença de preço de modelos como
+            oversized ou moletom são pagos à parte.
           </p>
 
-          <div className="mx-auto mt-8 flex max-w-lg flex-col gap-3 sm:flex-row">
-            <input
-              type="email"
-              placeholder="Seu melhor e-mail"
-              className="flex-1 bg-white px-5 py-4 text-black outline-none"
-            />
-
-            <button className="bg-black px-7 py-4 font-black uppercase tracking-wider text-white">
-              Quero entrar
-            </button>
-          </div>
+          <RockaholicClubSignup />
         </div>
       </section>
 

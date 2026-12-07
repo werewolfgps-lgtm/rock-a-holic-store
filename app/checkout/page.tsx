@@ -10,6 +10,7 @@ import { formatarCpf, validarCpf } from "@/lib/cpf";
 type ItemCarrinho = {
   nome: string;
   preco: string;
+  slug: string;
   modelo?: string;
   tamanho: string;
   quantidade: number;
@@ -43,6 +44,10 @@ export default function CheckoutPage() {
   });
 const [gerandoPix, setGerandoPix] = useState(false);
 const [erroPagamento, setErroPagamento] = useState("");
+const [cupomDigitado, setCupomDigitado] = useState("");
+const [cupomAplicado, setCupomAplicado] = useState<{ codigo: string; descontoCentavos: number } | null>(null);
+const [validandoCupom, setValidandoCupom] = useState(false);
+const [mensagemCupom, setMensagemCupom] = useState("");
 const [metodoPagamento, setMetodoPagamento] = useState<"pix" | "cartao">("pix");
 const [qrCodeImagem, setQrCodeImagem] = useState("");
 const [pix, setPix] = useState<{
@@ -51,6 +56,7 @@ const [pix, setPix] = useState<{
   metodo: "pix" | "cartao";
   qrCode: string | null;
   ticketUrl: string | null;
+  reservaCupomId: string | null;
 } | null>(null);
 
   const [buscandoCep, setBuscandoCep] = useState(false);
@@ -145,6 +151,8 @@ const [urlAutorizacaoFrete, setUrlAutorizacaoFrete] = useState("");
       subtotal,
       total,
       itens,
+      cupomCodigo: cupomAplicado?.codigo,
+      reservaCupomId: pix.reservaCupomId,
     }),
   });
 
@@ -192,14 +200,26 @@ const [urlAutorizacaoFrete, setUrlAutorizacaoFrete] = useState("");
   }, 0);
 
   const valorFrete = frete?.preco || 0;
-
-  const total = subtotal + valorFrete;
+  const subtotalCentavos = Math.round(subtotal * 100);
+  const descontoCupomCentavos = Math.min(
+    cupomAplicado?.descontoCentavos || 0,
+    subtotalCentavos
+  );
+  const descontoCupom = descontoCupomCentavos / 100;
+  const total = Math.max(
+    0,
+    (subtotalCentavos - descontoCupomCentavos + Math.round(valorFrete * 100)) / 100
+  );
 
   function atualizarCampo(
     campo: keyof typeof dados,
     valor: string
     
   ) {
+    if (campo === "email") {
+      setCupomAplicado(null);
+      setMensagemCupom("");
+    }
     setDados((dadosAtuais) => ({
       ...dadosAtuais,
       [campo]: valor,
@@ -331,6 +351,45 @@ if (precisaRecalcular) {
 }
   
 // FINALIZA O CHECKOUT
+async function aplicarCupom() {
+  const email = dados.email.trim().toLowerCase();
+  const codigo = cupomDigitado.trim();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setMensagemCupom("Informe primeiro o mesmo e-mail usado para entrar no clube.");
+    return;
+  }
+  if (!codigo) {
+    setMensagemCupom("Digite o código do cupom.");
+    return;
+  }
+
+  try {
+    setValidandoCupom(true);
+    setMensagemCupom("");
+    const response = await fetch("/api/rockaholic-club/validar-cupom", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, codigo }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.erro || "Cupom inválido.");
+
+    setCupomAplicado({
+      codigo: result.codigo,
+      descontoCentavos: Number(result.descontoCentavos),
+    });
+    setCupomDigitado(result.codigo);
+    const descontoAplicado = Math.min(Number(result.descontoCentavos), Math.round(subtotal * 100)) / 100;
+    setMensagemCupom("Cupom aplicado: " + descontoAplicado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) + " nos produtos. Frete à parte.");
+  } catch (error) {
+    setCupomAplicado(null);
+    setMensagemCupom(error instanceof Error ? error.message : "Não foi possível validar o cupom.");
+  } finally {
+    setValidandoCupom(false);
+  }
+}
+
 function validarDadosDaCompra() {
   if (!dados.nome.trim() || !dados.email.trim() || !dados.telefone.trim() || !dados.cpf.trim()) {
     return "Preencha nome, e-mail, telefone e CPF antes de pagar.";
@@ -352,7 +411,11 @@ function validarDadosDaCompra() {
   return "";
 }
 
-async function salvarPedidoPendente(orderId: string, statusPagamento: string) {
+async function salvarPedidoPendente(
+  orderId: string,
+  statusPagamento: string,
+  reservaCupomId: string | null = null
+) {
   const resposta = await fetch("/api/pedidos", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -364,6 +427,8 @@ async function salvarPedidoPendente(orderId: string, statusPagamento: string) {
       subtotal,
       total,
       itens,
+      cupomCodigo: cupomAplicado?.codigo,
+      reservaCupomId,
     }),
   });
   const resultado = await resposta.json();
@@ -386,8 +451,12 @@ async function finalizarCheckout() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         valor: total,
+        subtotal,
+        valorFrete,
+        cupomCodigo: cupomAplicado?.codigo || null,
         email: dados.email,
         nome: dados.nome,
+        itens,
       }),
     });
     const resultado = await resposta.json();
@@ -399,8 +468,13 @@ async function finalizarCheckout() {
       metodo: "pix",
       qrCode: resultado.qrCode,
       ticketUrl: resultado.ticketUrl,
+      reservaCupomId: resultado.reservaCupomId || null,
     });
-    await salvarPedidoPendente(resultado.orderId, resultado.status);
+    await salvarPedidoPendente(
+      resultado.orderId,
+      resultado.status,
+      resultado.reservaCupomId || null
+    );
 
     if (resultado.qrCode) {
       const imagemQrCode = await QRCode.toDataURL(resultado.qrCode, { width: 280, margin: 2 });
@@ -429,6 +503,9 @@ async function processarPagamentoCartao(formData: any, additionalData: any) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         valor: total,
+        subtotal,
+        valorFrete,
+        cupomCodigo: cupomAplicado?.codigo || null,
         token: formData.token,
         paymentMethodId: formData.payment_method_id,
         tipoPagamento: additionalData?.paymentTypeId || "credit_card",
@@ -437,23 +514,61 @@ async function processarPagamentoCartao(formData: any, additionalData: any) {
         identificacao: formData.payer?.identification,
         email: formData.payer?.email || dados.email,
         nome: dados.nome,
+        itens,
       }),
     });
     const resultado = await resposta.json();
     if (!resposta.ok) throw new Error(resultado.erro || "Não foi possível processar o cartão.");
 
-    await salvarPedidoPendente(resultado.orderId, resultado.status);
+    await salvarPedidoPendente(resultado.orderId, resultado.status, resultado.reservaCupomId || null);
     setPix({
       orderId: resultado.orderId,
       status: resultado.status === "processed" ? "created" : resultado.status,
       metodo: "cartao",
       qrCode: null,
       ticketUrl: null,
+      reservaCupomId: resultado.reservaCupomId || null,
     });
   } catch (error) {
     console.error(error);
     setErroPagamento(error instanceof Error ? error.message : "Não foi possível processar o cartão.");
     throw error;
+  } finally {
+    setGerandoPix(false);
+  }
+}
+
+async function finalizarPedidoGratis() {
+  const erroValidacao = validarDadosDaCompra();
+  if (erroValidacao) {
+    setErroPagamento(erroValidacao);
+    return;
+  }
+  if (!cupomAplicado || total > 0) return;
+
+  try {
+    setGerandoPix(true);
+    setErroPagamento("");
+    const response = await fetch("/api/rockaholic-club/pedido-gratis", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cliente: dados,
+        frete,
+        subtotal,
+        itens,
+        cupomCodigo: cupomAplicado.codigo,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.erro || "Não foi possível registrar o pedido.");
+
+    localStorage.removeItem("rockaholic-carrinho");
+    localStorage.removeItem("rockaholic-frete");
+    window.dispatchEvent(new Event("rockaholic-carrinho-atualizado"));
+    router.push(`/pedido-confirmado?pedido=${result.pedidoId}`);
+  } catch (error) {
+    setErroPagamento(error instanceof Error ? error.message : "Não foi possível registrar o pedido.");
   } finally {
     setGerandoPix(false);
   }
@@ -520,6 +635,39 @@ async function processarPagamentoCartao(formData: any, additionalData: any) {
                     }
                     className="mt-2 w-full border border-white/10 bg-black px-4 py-4 outline-none focus:border-red-700"
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="text-xs font-bold uppercase tracking-[0.15em] text-neutral-400">
+                    Cupom Rock-a-Holic Club
+                  </label>
+                  <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+                    <input
+                      type="text"
+                      value={cupomDigitado}
+                      onChange={(event) => {
+                        setCupomDigitado(event.target.value.toUpperCase());
+                        setCupomAplicado(null);
+                        setMensagemCupom("");
+                      }}
+                      disabled={Boolean(pix && !["failed", "rejected", "cancelled"].includes(pix.status))}
+                      placeholder="Digite seu cupom"
+                      className="flex-1 border border-white/10 bg-black px-4 py-4 uppercase outline-none focus:border-red-700"
+                    />
+                    <button
+                      type="button"
+                      onClick={aplicarCupom}
+                      disabled={validandoCupom || Boolean(pix && !["failed", "rejected", "cancelled"].includes(pix.status))}
+                      className="border border-white/20 px-5 py-4 text-xs font-black uppercase tracking-wider transition hover:border-red-700 disabled:opacity-50"
+                    >
+                      {validandoCupom ? "Validando..." : cupomAplicado ? "Validado" : "Aplicar cupom"}
+                    </button>
+                  </div>
+                  {mensagemCupom && (
+                    <p className={cupomAplicado ? "mt-2 text-xs text-green-400" : "mt-2 text-xs text-red-400"} aria-live="polite">
+                      {mensagemCupom}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -912,6 +1060,13 @@ async function processarPagamentoCartao(formData: any, additionalData: any) {
     </span>
   </div>
 
+  {cupomAplicado && (
+    <div className="flex justify-between text-green-400">
+      <span>Cupom {cupomAplicado.codigo}</span>
+      <span>-{descontoCupom.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
+    </div>
+  )}
+
   <div className="flex justify-between gap-4">
     <div>
       <span className="text-neutral-400">Frete</span>
@@ -968,7 +1123,16 @@ async function processarPagamentoCartao(formData: any, additionalData: any) {
   </div>
 </div>
 
-{metodoPagamento === "pix" ? (
+{cupomAplicado && total === 0 ? (
+  <button
+    type="button"
+    onClick={finalizarPedidoGratis}
+    disabled={gerandoPix}
+    className="mt-4 w-full bg-red-700 px-6 py-5 text-xs font-black uppercase tracking-[0.15em] transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    {gerandoPix ? "Registrando..." : "Resgatar camiseta"}
+  </button>
+) : metodoPagamento === "pix" ? (
   <button
     type="button"
     onClick={finalizarCheckout}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { enviarEmailPedido, escaparHtml, formatarMoeda } from "@/lib/email-pedidos";
+import { CLUB_PURCHASES_PER_REWARD, CLUB_REWARD_CENTS, normalizarEmailClub } from "@/lib/rockaholic-club";
 
 export async function POST(request: NextRequest) {
   try {
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
       SET status_pagamento = ${String(order.status)}, updated_at = NOW()
       WHERE mercado_pago_order_id = ${dataId}
       RETURNING id, status_pagamento, nome_cliente, email_cliente, frete_nome,
-        frete_empresa, frete_preco, total, itens, email_confirmacao_enviado_em
+        frete_empresa, frete_preco, subtotal, total, itens, cupom_clube, desconto_clube_centavos, email_confirmacao_enviado_em
     `;
 
     if (pedidosAtualizados.length === 0) {
@@ -147,6 +148,94 @@ export async function POST(request: NextRequest) {
         WHERE id = ${pedido.id}
           AND email_confirmacao_enviado_em IS NULL
       `;
+    }
+
+    if (order.status === "processed") {
+      await sql`
+        UPDATE rockaholic_club_cupons
+        SET usado_em = COALESCE(usado_em, NOW()), pedido_usado_id = COALESCE(pedido_usado_id, ${dataId})
+        WHERE pedido_mercado_pago_id = ${dataId}
+          AND usado_em IS NULL
+      `;
+    } else if (["failed", "rejected", "cancelled", "expired"].includes(String(order.status))) {
+      await sql`
+        UPDATE rockaholic_club_cupons
+        SET reserva_chave = NULL, pedido_mercado_pago_id = NULL, reservado_em = NULL
+        WHERE pedido_mercado_pago_id = ${dataId}
+          AND usado_em IS NULL
+      `;
+    }
+
+    if (order.status === "processed") {
+      const emailClub = normalizarEmailClub(pedido.email_cliente);
+      const membros = (await sql`
+        SELECT id
+        FROM rockaholic_club_membros
+        WHERE email = ${emailClub}
+        LIMIT 1
+      `) as { id: number }[];
+
+      if (membros[0]) {
+        const contagem = (await sql`
+          SELECT COUNT(*)::int AS compras
+          FROM pedidos p
+          JOIN rockaholic_club_membros m ON m.email = LOWER(TRIM(p.email_cliente))
+          WHERE m.id = ${membros[0].id}
+            AND p.created_at > m.cadastrado_em
+            AND p.status_pagamento = 'processed'
+            AND p.total > 0
+        `) as { compras: number }[];
+
+        const maximoMarcos = Math.floor(Number(contagem[0]?.compras || 0) / CLUB_PURCHASES_PER_REWARD) * CLUB_PURCHASES_PER_REWARD;
+
+        for (let marco = CLUB_PURCHASES_PER_REWARD; marco <= maximoMarcos; marco += CLUB_PURCHASES_PER_REWARD) {
+          const codigo = "RAH-" + crypto.randomBytes(6).toString("hex").toUpperCase();
+
+          await sql`
+            INSERT INTO rockaholic_club_cupons (membro_id, marco_compras, codigo, desconto_centavos)
+            VALUES (${membros[0].id}, ${marco}, ${codigo}, ${CLUB_REWARD_CENTS})
+            ON CONFLICT (membro_id, marco_compras) DO NOTHING
+          `;
+
+          const recompensas = (await sql`
+            UPDATE rockaholic_club_cupons
+            SET email_tentativa_em = NOW()
+            WHERE membro_id = ${membros[0].id}
+              AND marco_compras = ${marco}
+              AND email_enviado_em IS NULL
+              AND (email_tentativa_em IS NULL OR email_tentativa_em < NOW() - INTERVAL '5 minutes')
+            RETURNING id, codigo
+          `) as { id: number; codigo: string }[];
+
+          if (recompensas[0]) {
+            const cupomGerado = recompensas[0].codigo;
+            try {
+              await enviarEmailPedido({
+                para: pedido.email_cliente,
+                assunto: "Você ganhou um cupom Rock-a-Holic Club!",
+                chaveIdempotencia: "clube-" + membros[0].id + "-" + marco,
+                texto:
+                  "Parabéns! Você completou " + marco + " compras pagas desde sua inscrição no Rock-a-Holic Club.\n\nUse o cupom " + cupomGerado + " no checkout para receber R$ 69,90 de desconto nos produtos. O frete e qualquer diferença de preço, como em modelos oversized ou moletom, são pagos à parte.\n\nO cupom é de uso único e deve ser usado com o mesmo e-mail da inscrição.",
+                html:
+                  "<div style=\"font-family:Arial,sans-serif;color:#171717;line-height:1.6\"><h1>Parabéns! Você ganhou uma camiseta.</h1><p>Você completou " + marco + " compras pagas desde sua inscrição no Rock-a-Holic Club.</p><p>Digite este cupom no checkout para receber <strong>R$ 69,90 de desconto nos produtos</strong>:</p><p style=\"font-size:24px;font-weight:bold;letter-spacing:2px\">" + escaparHtml(cupomGerado) + "</p><p>O frete e qualquer diferença de preço, como em modelos oversized ou moletom, são pagos à parte. O cupom é de uso único e deve ser usado com o mesmo e-mail da inscrição.</p><p>Rock-a-Holic Store</p></div>",
+              });
+
+              await sql`
+                UPDATE rockaholic_club_cupons
+                SET email_enviado_em = NOW()
+                WHERE id = ${recompensas[0].id}
+              `;
+            } catch (emailClubError) {
+              await sql`
+                UPDATE rockaholic_club_cupons
+                SET email_tentativa_em = NULL
+                WHERE id = ${recompensas[0].id}
+              `;
+              throw emailClubError;
+            }
+          }
+        }
+      }
     }
 
     console.log("WEBHOOK MERCADO PAGO VALIDADO:", {
