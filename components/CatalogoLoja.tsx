@@ -14,6 +14,19 @@ export type ProdutoLoja = {
   categoria: string | null;
 };
 
+const aliasesDeBusca: Record<string, string[]> = {
+  CBJR: ["Charlie Brown Jr."],
+};
+
+function normalizarBuscaBanda(valor: string) {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 function nomeDaBanda(produto: ProdutoLoja) {
   const descricao = produto.descricao?.trim() || "";
   if (descricao.includes(" — ")) return descricao.split(" — ")[0].trim();
@@ -34,7 +47,9 @@ export default function CatalogoLoja({ produtos }: { produtos: ProdutoLoja[] }) 
   }, [produtos]);
 
   const bandasVisiveis = bandas.filter((banda) =>
-    banda.toLocaleLowerCase("pt-BR").includes(buscaBanda.trim().toLocaleLowerCase("pt-BR"))
+    [banda, ...(aliasesDeBusca[banda] || [])].some((termo) =>
+      normalizarBuscaBanda(termo).includes(normalizarBuscaBanda(buscaBanda))
+    )
   );
 
   const produtosVisiveis = produtos
