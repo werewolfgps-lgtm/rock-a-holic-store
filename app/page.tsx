@@ -202,9 +202,12 @@ export default async function Home() {
 
           <p className="mx-auto mt-4 max-w-2xl text-red-100">
             Inscreva-se e, a cada 10 compras pagas feitas depois do cadastro, receba
-            por e-mail um cupom de R$ 69,90 para usar na loja. Use o mesmo e-mail da
-            inscrição ao comprar. O frete e a diferença de preço de modelos como
-            oversized ou moletom são pagos à parte.
+            por e-mail um cupom de R$ 69,90 para usar na loja.*
+          </p>
+
+          <p className="mx-auto mt-2 max-w-2xl text-xs leading-5 text-red-200 sm:text-sm">
+            * Use o mesmo e-mail da inscrição ao comprar. O frete e a diferença de
+            preço de modelos como oversized ou moletom são pagos à parte.
           </p>
 
           <RockaholicClubSignup />
