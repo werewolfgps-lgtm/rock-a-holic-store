@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { neon } from "@neondatabase/serverless";
 import { encontrarColecao } from "@/lib/colecoes";
+import { nomeProdutoApresentacao } from "@/lib/nome-produto";
 
 type Produto = {
   id: number;
@@ -10,6 +11,7 @@ type Produto = {
   slug: string;
   imagem_url: string | null;
   categoria: string | null;
+  descricao: string | null;
 };
 
 export default async function ColecaoPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -21,7 +23,7 @@ export default async function ColecaoPage({ params }: { params: Promise<{ slug: 
   if (!databaseUrl) throw new Error("DATABASE_URL não configurada.");
   const sql = neon(databaseUrl);
   const produtos = await sql`
-    SELECT id, nome, slug, imagem_url, categoria
+    SELECT id, nome, slug, imagem_url, categoria, descricao
     FROM produtos
     WHERE ativo = TRUE AND categoria = ${colecao.titulo}
     ORDER BY id DESC
@@ -41,10 +43,10 @@ export default async function ColecaoPage({ params }: { params: Promise<{ slug: 
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {produtos.map((produto) => <Link key={produto.id} href={`/produto/${produto.slug}`} className="group">
               <div className="relative aspect-[4/5] overflow-hidden bg-[#f2f2f2] p-3">
-                <Image src={produto.imagem_url || "/logo/logo-principal.png"} alt={produto.nome} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-contain p-1 transition duration-500 group-hover:scale-[1.02]" />
+                <Image src={produto.imagem_url || "/logo/logo-principal.png"} alt={nomeProdutoApresentacao(produto.nome, produto.descricao)} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-contain p-1 transition duration-500 group-hover:scale-[1.02]" />
               </div>
               <p className="mt-4 text-xs font-bold uppercase tracking-widest text-red-500">{colecao.titulo}</p>
-              <h2 className="mt-2 text-lg font-bold">{produto.nome}</h2>
+              <h2 className="mt-2 text-lg font-bold">{nomeProdutoApresentacao(produto.nome, produto.descricao)}</h2>
               <p className="mt-2 text-sm text-neutral-400">A partir de R$ 69,90</p>
             </Link>)}
           </div>

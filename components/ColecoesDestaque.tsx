@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { nomeProdutoApresentacao } from "@/lib/nome-produto";
 
 export type ProdutoColecao = {
   id: number;
@@ -44,7 +45,7 @@ function CartaoColecao({ colecao }: { colecao: ColecaoComProdutos }) {
           >
             <Image
               src={produto.imagem_url || "/logo/logo-principal.png"}
-              alt={indice === produtoAtual ? produto.nome : ""}
+              alt={indice === produtoAtual ? nomeProdutoApresentacao(produto.nome, produto.descricao) : ""}
               fill
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
               className="object-contain p-3 sm:p-5"
@@ -55,7 +56,7 @@ function CartaoColecao({ colecao }: { colecao: ColecaoComProdutos }) {
         )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-10">
           <span className="max-w-[75%] truncate text-xs font-bold text-white">
-            {colecao.produtos[produtoAtual]?.nome || colecao.titulo}
+            {colecao.produtos[produtoAtual] ? nomeProdutoApresentacao(colecao.produtos[produtoAtual].nome, colecao.produtos[produtoAtual].descricao) : colecao.titulo}
           </span>
           {colecao.produtos.length > 1 && (
             <span className="flex gap-1" aria-hidden="true">

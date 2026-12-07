@@ -15,6 +15,7 @@ type Produto = {
   preco: number;
   imagem_url: string | null;
   slug: string;
+  descricao: string | null;
 };
 
 function nomeDaPasta(produto: ProdutoColecao) {
@@ -37,7 +38,8 @@ export default async function Home() {
       categoria,
       preco,
       imagem_url,
-      slug
+      slug,
+      descricao
     FROM produtos
     WHERE ativo = TRUE AND destaque = TRUE
     ORDER BY ordem_destaque ASC NULLS LAST, id DESC

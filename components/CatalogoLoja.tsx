@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { nomeProdutoApresentacao } from "@/lib/nome-produto";
 
 export type ProdutoLoja = {
   id: number;
@@ -115,14 +116,14 @@ export default function CatalogoLoja({ produtos }: { produtos: ProdutoLoja[] }) 
                   <div className="relative aspect-[4/5] overflow-hidden bg-[#f2f2f2] p-2 sm:p-3">
                     <Image
                       src={produto.imagem_url || "/logo/logo-principal.png"}
-                      alt={produto.nome}
+                      alt={nomeProdutoApresentacao(produto.nome, produto.descricao)}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
                       className="object-contain p-1 transition duration-500 group-hover:scale-[1.03]"
                     />
                   </div>
                   <p className="mt-3 truncate text-[10px] font-bold uppercase tracking-widest text-red-500 sm:text-xs">{nomeDaBanda(produto)}</p>
-                  <h2 className="mt-1 line-clamp-2 min-h-10 text-sm font-bold sm:text-base">{produto.nome}</h2>
+                  <h2 className="mt-1 line-clamp-2 min-h-10 text-sm font-bold sm:text-base">{nomeProdutoApresentacao(produto.nome, produto.descricao)}</h2>
                   <p className="mt-2 text-sm text-neutral-300">R$ {Number(produto.preco).toFixed(2).replace(".", ",")}</p>
                 </Link>
               ))}

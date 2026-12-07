@@ -3,11 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { nomeProdutoApresentacao } from "@/lib/nome-produto";
 
 type ProdutoDestaque = {
   id: number;
   nome: string;
   categoria: string | null;
+  descricao: string | null;
   imagem_url: string | null;
   slug: string;
 };
@@ -69,12 +71,12 @@ export default function FeaturedProductsCarousel({ produtos }: { produtos: Produ
                 <article key={produto.id} className="group min-w-0">
                   <Link href={`/produto/${produto.slug}`} className="block">
                     <div className="relative aspect-[4/5] overflow-hidden bg-[#f2f2f2] p-2 sm:p-3">
-                      <Image src={produto.imagem_url || "/logo/logo-principal.png"} alt={produto.nome} fill
+                      <Image src={produto.imagem_url || "/logo/logo-principal.png"} alt={nomeProdutoApresentacao(produto.nome, produto.descricao)} fill
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="object-contain p-1 transition duration-500 group-hover:scale-[1.02]" />
                     </div>
                     <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-red-500 sm:mt-5 sm:text-xs">{produto.categoria || "Rock-a-Holic"}</p>
-                    <h3 className="mt-2 truncate text-sm font-bold sm:text-xl">{produto.nome}</h3>
+                    <h3 className="mt-2 truncate text-sm font-bold sm:text-xl">{nomeProdutoApresentacao(produto.nome, produto.descricao)}</h3>
                     <p className="mt-2 text-xs font-semibold text-neutral-400 sm:text-sm">A partir de R$ 69,90</p>
                     <span className="mt-4 inline-flex w-full items-center justify-center border border-white/20 px-2 py-3 text-[9px] font-black uppercase tracking-[0.1em] transition group-hover:border-red-700 group-hover:bg-red-700 sm:mt-5 sm:px-5 sm:text-xs sm:tracking-[0.15em]">Ver produto</span>
                   </Link>

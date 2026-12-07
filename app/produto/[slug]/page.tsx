@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { neon } from "@neondatabase/serverless";
+import { nomeProdutoApresentacao } from "@/lib/nome-produto";
 
 type Produto = {
   id: number;
@@ -96,6 +97,7 @@ if (resultado.length === 0) {
 }
 
 const produto = resultado[0] as Produto;
+const nomeApresentacao = nomeProdutoApresentacao(produto.nome, produto.descricao);
 const imagensGaleria = [produto.imagem_url, ...(Array.isArray(produto.imagens) ? produto.imagens : [])]
   .filter((imagem): imagem is string => Boolean(imagem));
 
@@ -116,7 +118,7 @@ const imagensGaleria = [produto.imagem_url, ...(Array.isArray(produto.imagens) ?
               <div key={`${imagem}-${index}`} className="relative aspect-square overflow-hidden bg-[#f2f2f2]">
                 <Image
                   src={imagem}
-                  alt={`${produto.nome} — ${index === 0 ? "costas" : index === 1 ? "frente" : `foto ${index + 1}`}`}
+                  alt={`${nomeApresentacao} — ${index === 0 ? "costas" : index === 1 ? "frente" : `foto ${index + 1}`}`}
                   fill
                   priority={index === 0}
                   className="object-contain p-4"
@@ -135,7 +137,7 @@ const imagensGaleria = [produto.imagem_url, ...(Array.isArray(produto.imagens) ?
             </p>
 
             <h1 className="mt-4 text-4xl font-black uppercase sm:text-5xl">
-              {produto.nome}
+              {nomeApresentacao}
             </h1>
 
             <p className="mt-6 text-lg font-bold text-[#e7cfaa]">
@@ -148,7 +150,7 @@ const imagensGaleria = [produto.imagem_url, ...(Array.isArray(produto.imagens) ?
 
             {/* TAMANHOS */}
             <ProductDetails
-               nome={produto.nome}
+               nome={nomeApresentacao}
              imagem={
             produto.imagem_url ||
              "/logo/logo-principal.png"
