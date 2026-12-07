@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   let codigo = "";
   let pedidoId = "";
   let cupomConsumido = false;
-  let sql: ReturnType<typeof neon> | null = null;
+  let sql: any = null;
 
   try {
     const databaseUrl = process.env.DATABASE_URL;

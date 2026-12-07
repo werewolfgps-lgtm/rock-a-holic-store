@@ -1,5 +1,3 @@
-import { neon } from "@neondatabase/serverless";
-
 const precosPorModelo: Record<string, number> = {
   Masculina: 6990,
   Feminina: 6990,
@@ -22,7 +20,7 @@ type ItemEntrada = {
 };
 
 export async function validarItensCarrinho(
-  sql: ReturnType<typeof neon>,
+  sql: any,
   itensEntrada: unknown
 ): Promise<{
   itens?: Record<string, unknown>[];
