@@ -55,7 +55,7 @@ export default function CartButton() {
   return (
     <Link
       href="/carrinho"
-      className="border border-red-700/60 px-6 py-3 text-xs font-black uppercase tracking-[0.15em] transition hover:bg-red-700"
+    className="border border-red-700/60 px-6 py-3 text-xs font-black uppercase tracking-[0.15em] text-white transition hover:bg-red-700 hover:text-white"
     >
      Carrinho {totalItens > 0 && `(${totalItens})`}
     </Link>
