@@ -84,7 +84,11 @@ export default async function Home() {
       {/* HEADER */}
       <header className="sticky top-0 z-50 border-b border-white/10 bg-black/90 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-<div className="flex items-center">
+<Link
+  href="/"
+  aria-label="Voltar para a página inicial"
+  className="flex items-center"
+>
   <Image
     src="/logo/logo-principal.png"
     alt="Rock-a-Holic Store"
@@ -93,12 +97,9 @@ export default async function Home() {
     priority
     className="h-auto w-[175px] sm:w-[200px]"
   />
-</div>
+</Link>
 
          <nav className="hidden items-center gap-10 text-xs font-bold uppercase tracking-[0.15em] md:flex">
-            <a className="transition hover:text-red-500" href="#">
-              Início
-            </a>
             <a className="transition hover:text-red-500" href="/loja">
               Loja
             </a>
