@@ -36,7 +36,7 @@ function obterCategoria(file: File) {
   const pastas = path.split("/").slice(1, -1).map(slugify);
   if (pastas.some((pasta) => pasta === "academia" || pasta === "rock-a-holic")) return "Autorais";
   if (pastas.some((pasta) => pasta === "turnes" || pasta.includes("turnes"))) return "Camisetas de turnês";
-  if (pastas.some((pasta) => ["anime", "animes", "game", "games"].includes(pasta) || pasta === "animes-e-games")) return "Animes e Games";
+  if (pastas.some((pasta) => ["anime", "animes", "game", "games"].includes(pasta) || pasta === "animes-e-games")) return "Universo Geek";
   return "Rock Classics";
 }
 

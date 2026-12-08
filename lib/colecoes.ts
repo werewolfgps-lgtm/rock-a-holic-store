@@ -1,8 +1,8 @@
 export const colecoes = [
   {
-    titulo: "Animes e Games",
+    titulo: "Universo Geek",
     slug: "animes-e-games",
-    descricao: "Estampas inspiradas no universo dos animes e dos games.",
+    descricao: "Estampas inspiradas no universo Geek em Geral.",
   },
   {
     titulo: "Rock Classics",
