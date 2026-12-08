@@ -88,7 +88,7 @@ export default function CatalogoLoja({ produtos }: { produtos: ProdutoLoja[] }) 
                 onClick={() => setBandaSelecionada("Todas")}
                 className={`w-full px-3 py-2 text-left text-sm transition ${bandaSelecionada === "Todas" ? "bg-red-800 font-bold text-white" : "text-neutral-400 hover:bg-white/5 hover:text-white"}`}
               >
-                Todas as bandas <span className="float-right">{produtos.length}</span>
+                Todas as opções do catalogo <span className="float-right">{produtos.length}</span>
               </button>
               {bandasVisiveis.map((banda) => {
                 const quantidade = produtos.filter((produto) => nomeDaBanda(produto) === banda).length;
