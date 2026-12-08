@@ -71,7 +71,7 @@ export default function CatalogoLoja({ produtos }: { produtos: ProdutoLoja[] }) 
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[230px_minmax(0,1fr)]">
           <aside className="self-start border border-white/10 bg-neutral-950 p-5 lg:sticky lg:top-6">
-            <h2 className="text-sm font-black uppercase tracking-widest">Filtrar por banda</h2>
+            <h2 className="text-sm font-black uppercase tracking-widest">Filtrar</h2>
             <label className="mt-4 block">
               <span className="sr-only">Buscar banda ou pasta</span>
               <input
